@@ -15,8 +15,10 @@ venv/
 
 # Data, models, results
 results/
+results2/
 models/
 true_compressed_models/
+true_compressed_models2/
 kitti_data/
 splits/
 

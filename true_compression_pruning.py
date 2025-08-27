@@ -633,7 +633,7 @@ class TrueCompressionEvaluator:
         report.append("=" * 60)
         report.append(f"Generated on: {time.strftime('%Y-%m-%d %H:%M:%S')}")
         report.append("")
-        
+
         # Original model results
         report.append("## Original Model Performance")
         report.append("-" * 40)
@@ -642,7 +642,7 @@ class TrueCompressionEvaluator:
         report.append(f"Model Size: {orig['model_size']['model_size_mb']:.2f} MB")
         report.append(f"Average Inference Time: {orig['performance']['avg_inference_time_ms']:.2f} ms")
         report.append(f"FPS: {orig['performance']['fps']:.2f}")
-        
+
         # Hardware metrics for original model
         report.append("\n### Hardware Metrics (Original)")
         report.append("-" * 40)
@@ -655,7 +655,6 @@ class TrueCompressionEvaluator:
             report.append(f"GPU: {gpu['name']}")
             report.append(f"GPU Memory: {gpu['memory_used_mb']:.0f} MB / {gpu['memory_total_mb']:.0f} MB ({gpu['memory_used_percent']:.1f}%)")
             report.append(f"GPU Temperature: {gpu['temperature']:.1f}°C")
-            report.append(f"GPU Load: {gpu['load_percent']:.1f}%")
         
         # Depth metrics for original model
         report.append("\n### Depth Estimation Metrics (Original)")
@@ -668,60 +667,53 @@ class TrueCompressionEvaluator:
         report.append(f"A1: {depth_metrics['a1']:.4f}")
         report.append(f"A2: {depth_metrics['a2']:.4f}")
         report.append(f"A3: {depth_metrics['a3']:.4f}")
-        
+
         # Sparse compression results
         report.append("\n## Sparse Compression Results")
         report.append("-" * 40)
-        report.append("Sparsity | Parameters | Size (MB) | Inference (ms) | FPS | Speedup | Memory (GB) | AbsRel | RMSE | A1")
-        report.append("---------|------------|-----------|----------------|-----|---------|-------------|--------|------|----")
-        
+        report.append("Sparsity | Parameters | Size (MB) | AbsRel | SqRel | RMSE | A1 | A2 | A3 | RAM (GB) | GPU (MB) | FPS | Inference (ms)")
+        report.append("---------|------------|-----------|--------|-------|------|----|----|----|---------|---------|-----|----------------")
+
         for sparsity_key, compressed_result in results['sparse_compressed_models'].items():
             sparsity = float(sparsity_key.replace('%_sparsity', '')) / 100
             params = compressed_result['model_size']['total_params']
             size_mb = compressed_result['model_size']['model_size_mb']
-            inference_ms = compressed_result['performance']['avg_inference_time_ms']
-            fps = compressed_result['performance']['fps']
-            speedup = orig['performance']['avg_inference_time_ms'] / inference_ms
-            memory_gb = compressed_result['performance']['system_info']['memory_used_gb']
             abs_rel = compressed_result['depth_metrics']['abs_rel']
+            sq_rel = compressed_result['depth_metrics']['sq_rel']
             rmse = compressed_result['depth_metrics']['rmse']
             a1 = compressed_result['depth_metrics']['a1']
-            
-            report.append(f"{sparsity*100:.0f}% | {params:,} | {size_mb:.2f} | {inference_ms:.2f} | {fps:.2f} | {speedup:.2f}x | {memory_gb:.2f} | {abs_rel:.4f} | {rmse:.4f} | {a1:.4f}")
-        
+            a2 = compressed_result['depth_metrics']['a2']
+            a3 = compressed_result['depth_metrics']['a3']
+            ram_gb = compressed_result['performance']['system_info']['memory_used_gb']
+            gpu_mb = compressed_result['performance']['gpu_info'].get('gpu_0', {}).get('memory_used_mb', None)
+            fps = compressed_result['performance']['fps']
+            inference_ms = compressed_result['performance']['avg_inference_time_ms']
+
+            report.append(f"{sparsity*100:.0f}% | {params:,} | {size_mb:.2f} | {abs_rel:.4f} | {sq_rel:.4f} | {rmse:.4f} | {a1:.4f} | {a2:.4f} | {a3:.4f} | {ram_gb:.2f} | {gpu_mb or 'N/A'} | {fps:.2f} | {inference_ms:.2f}")
+
         # Channel compression results
         report.append("\n## Channel Compression Results")
         report.append("-" * 40)
-        report.append("Sparsity | Parameters | Size (MB) | Inference (ms) | FPS | Speedup | Memory (GB) | AbsRel | RMSE | A1")
-        report.append("---------|------------|-----------|----------------|-----|---------|-------------|--------|------|----")
-        
+        report.append("Sparsity | Parameters | Size (MB) | AbsRel | SqRel | RMSE | A1 | A2 | A3 | RAM (GB) | GPU (MB) | FPS | Inference (ms)")
+        report.append("---------|------------|-----------|--------|-------|------|----|----|----|---------|---------|-----|----------------")
+
         for sparsity_key, compressed_result in results['channel_compressed_models'].items():
             sparsity = float(sparsity_key.replace('%_sparsity', '')) / 100
             params = compressed_result['model_size']['total_params']
             size_mb = compressed_result['model_size']['model_size_mb']
-            inference_ms = compressed_result['performance']['avg_inference_time_ms']
-            fps = compressed_result['performance']['fps']
-            speedup = orig['performance']['avg_inference_time_ms'] / inference_ms
-            memory_gb = compressed_result['performance']['system_info']['memory_used_gb']
             abs_rel = compressed_result['depth_metrics']['abs_rel']
+            sq_rel = compressed_result['depth_metrics']['sq_rel']
             rmse = compressed_result['depth_metrics']['rmse']
             a1 = compressed_result['depth_metrics']['a1']
-            
-            report.append(f"{sparsity*100:.0f}% | {params:,} | {size_mb:.2f} | {inference_ms:.2f} | {fps:.2f} | {speedup:.2f}x | {memory_gb:.2f} | {abs_rel:.4f} | {rmse:.4f} | {a1:.4f}")
-        
-        # Summary and recommendations
-        report.append("\n## Summary and Recommendations")
-        report.append("-" * 40)
-        
-        # Find best models by different criteria
-        best_speedup_sparse = max(results['sparse_compressed_models'].items(), 
-                                 key=lambda x: orig['performance']['avg_inference_time_ms'] / x[1]['performance']['avg_inference_time_ms'])
-        best_speedup_channel = max(results['channel_compressed_models'].items(), 
-                                  key=lambda x: orig['performance']['avg_inference_time_ms'] / x[1]['performance']['avg_inference_time_ms'])
-        
-        report.append(f"Best speedup (sparse): {best_speedup_sparse[0]} - {orig['performance']['avg_inference_time_ms'] / best_speedup_sparse[1]['performance']['avg_inference_time_ms']:.2f}x")
-        report.append(f"Best speedup (channel): {best_speedup_channel[0]} - {orig['performance']['avg_inference_time_ms'] / best_speedup_channel[1]['performance']['avg_inference_time_ms']:.2f}x")
-        
+            a2 = compressed_result['depth_metrics']['a2']
+            a3 = compressed_result['depth_metrics']['a3']
+            ram_gb = compressed_result['performance']['system_info']['memory_used_gb']
+            gpu_mb = compressed_result['performance']['gpu_info'].get('gpu_0', {}).get('memory_used_mb', None)
+            fps = compressed_result['performance']['fps']
+            inference_ms = compressed_result['performance']['avg_inference_time_ms']
+
+            report.append(f"{sparsity*100:.0f}% | {params:,} | {size_mb:.2f} | {abs_rel:.4f} | {sq_rel:.4f} | {rmse:.4f} | {a1:.4f} | {a2:.4f} | {a3:.4f} | {ram_gb:.2f} | {gpu_mb or 'N/A'} | {fps:.2f} | {inference_ms:.2f}")
+
         # Save report
         with open(output_path, 'w') as f:
             f.write('\n'.join(report))
